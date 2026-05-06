@@ -38,7 +38,7 @@ def train_and_evaluate(csv_path):
 
 def predict_student(attendance, grades, activity):
     if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError("Модель не знайдена. Спочатку навчіть модель!")
+        raise FileNotFoundError("Модель не знайдено. Спочатку навчіть модель.")
     
     model = joblib.load(MODEL_PATH)
     # Здійснення прогнозу
