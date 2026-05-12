@@ -3,13 +3,15 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 
 from ml.model import predict_student, train_and_evaluate
-from utils.helpers import generate_text_report, plot_results
+from utils.helpers import generate_json_report, generate_text_report, plot_results
+
+APP_VERSION = "2.0"
 
 
 class App:
     def __init__(self, root):
         self.root = root
-        self.root.title("Система прогнозування успішності студентів")
+        self.root.title(f"Система прогнозування успішності студентів v{APP_VERSION}")
         self.root.geometry("1024x720")
         self.root.minsize(940, 680)
         self.root.configure(bg="#f4efe7")
@@ -48,14 +50,23 @@ class App:
         self.metrics = None
 
         self.data_var = tk.StringVar(value=self.data_path)
-        self.status_var = tk.StringVar(value="Готово до навчання моделі. Можна використати стандартний CSV або вибрати інший.")
+        self.status_var = tk.StringVar(
+            value="Готово до навчання моделі. Можна використати стандартний CSV або вибрати інший."
+        )
         self.model_state_var = tk.StringVar(value="Модель ще не навчена")
         self.accuracy_var = tk.StringVar(value="--")
-        self.report_var = tk.StringVar(value="Навчіть модель, щоб побачити якість і сформувати звіт.")
-        self.prediction_var = tk.StringVar(value="Заповніть показники студента, щоб отримати прогноз.")
+        self.report_var = tk.StringVar(
+            value="Навчіть модель, щоб побачити якість і сформувати TXT або JSON-звіт."
+        )
+        self.prediction_var = tk.StringVar(
+            value="Заповніть показники студента, щоб отримати прогноз."
+        )
 
         self._build_layout()
-        self._set_status("Готово до роботи. Оберіть дані або одразу запускайте навчання.", "info")
+        self._set_status(
+            "Готово до роботи. Оберіть дані або одразу запускайте навчання.",
+            "info",
+        )
 
     def _build_layout(self):
         self.root.grid_columnconfigure(0, weight=1)
@@ -68,7 +79,7 @@ class App:
 
         tk.Label(
             header,
-            text="Student Insight Studio",
+            text=f"Student Insight Studio {APP_VERSION}",
             bg=self.colors["primary"],
             fg="#f7efe4",
             font=self.fonts["hero"],
@@ -273,6 +284,7 @@ class App:
             column=0,
             pady=(0, 0),
         ).grid_configure(padx=(0, 8))
+
         self._create_button(
             actions,
             "Навчити модель",
@@ -292,9 +304,15 @@ class App:
             "Введіть основні показники й отримайте швидкий висновок від моделі прямо в інтерфейсі.",
         )
 
-        self.ent_att = self._create_input(card, 2, "Відвідуваність", "Частка відвіданих занять у відсотках, від 0 до 100.")
-        self.ent_grd = self._create_input(card, 3, "Поточні бали", "Середній бал студента в діапазоні від 0 до 100.")
-        self.ent_act = self._create_input(card, 4, "Активність", "Оцінка активності на заняттях від 0 до 10.")
+        self.ent_att = self._create_input(
+            card, 2, "Відвідуваність", "Частка відвіданих занять у відсотках, від 0 до 100."
+        )
+        self.ent_grd = self._create_input(
+            card, 3, "Поточні бали", "Середній бал студента в діапазоні від 0 до 100."
+        )
+        self.ent_act = self._create_input(
+            card, 4, "Активність", "Оцінка активності на заняттях від 0 до 10."
+        )
 
         self._create_button(
             card,
@@ -345,6 +363,7 @@ class App:
 
         model_tile = tk.Frame(stats, bg=self.colors["surface_alt"], padx=16, pady=18)
         model_tile.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+
         acc_tile = tk.Frame(stats, bg=self.colors["primary"], padx=16, pady=18)
         acc_tile.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
 
@@ -355,6 +374,7 @@ class App:
             fg=self.colors["muted"],
             font=self.fonts["small"],
         ).grid(row=0, column=0, sticky="w")
+
         tk.Label(
             model_tile,
             textvariable=self.model_state_var,
@@ -372,6 +392,7 @@ class App:
             fg="#c8d9de",
             font=self.fonts["small"],
         ).grid(row=0, column=0, sticky="w")
+
         tk.Label(
             acc_tile,
             textvariable=self.accuracy_var,
@@ -390,6 +411,7 @@ class App:
             fg=self.colors["primary"],
             font=self.fonts["subheading"],
         ).grid(row=0, column=0, sticky="w")
+
         tk.Label(
             report_box,
             textvariable=self.report_var,
@@ -405,7 +427,7 @@ class App:
             parent,
             1,
             "Звіти та візуалізації",
-            "Після навчання можна побачити матрицю помилок, важливість ознак і згенерувати текстовий звіт.",
+            "Після навчання можна побачити матрицю помилок, важливість ознак і експортувати звіт у TXT або JSON.",
         )
 
         self._create_button(
@@ -423,6 +445,15 @@ class App:
             self.colors["primary"],
             "#f7efe4",
             row=3,
+            pady=(0, 10),
+        )
+        self._create_button(
+            card,
+            "Зберегти JSON-звіт",
+            self.save_json_report,
+            self.colors["secondary"],
+            "#f7f4ed",
+            row=4,
             pady=(0, 0),
         )
 
@@ -467,7 +498,7 @@ class App:
             self.model_state_var.set("Модель навчена")
             self.accuracy_var.set(f"{acc * 100:.2f}%")
             self.report_var.set(
-                "Модель успішно натреновано. Доступні графіки та генерація текстового звіту."
+                "Модель успішно натреновано. Доступні графіки, TXT-звіт та JSON-звіт."
             )
             self._set_status(
                 f"Навчання завершено. Поточна точність моделі: {acc * 100:.2f}%.",
@@ -495,7 +526,7 @@ class App:
 
         acc, report, _, _, _ = self.metrics
         try:
-            generate_text_report(acc, report)
+            generate_text_report(acc, report, app_version=APP_VERSION)
             self._set_status(
                 f"Текстовий звіт збережено у файл: {os.path.abspath('project_report.txt')}",
                 "success",
@@ -503,6 +534,31 @@ class App:
         except Exception as error:
             self._set_status(f"Не вдалося зберегти звіт: {error}", "error")
             messagebox.showerror("Помилка", f"Не вдалося зберегти звіт:\n{error}")
+
+    def save_json_report(self):
+        if not self.metrics:
+            self._set_status("Немає метрик для JSON-звіту. Спершу навчіть модель.", "warning")
+            messagebox.showwarning("Увага", "Спершу навчіть модель.")
+            return
+
+        acc, report, cm, f_imp, f_names = self.metrics
+        try:
+            generate_json_report(
+                acc,
+                report,
+                confusion_matrix=cm,
+                feature_importances=f_imp,
+                feature_names=f_names,
+                source_csv=self.data_path,
+                app_version=APP_VERSION,
+            )
+            self._set_status(
+                f"JSON-звіт збережено у файл: {os.path.abspath('project_report.json')}",
+                "success",
+            )
+        except Exception as error:
+            self._set_status(f"Не вдалося зберегти JSON-звіт: {error}", "error")
+            messagebox.showerror("Помилка", f"Не вдалося зберегти JSON-звіт:\n{error}")
 
     def predict(self):
         try:
@@ -524,13 +580,19 @@ class App:
                     "Прогноз позитивний: студент, ймовірно, складе іспит. Показники виглядають достатньо сильними.",
                     "success",
                 )
-                self._set_status("Прогноз побудовано: студент, ймовірно, складе іспит.", "success")
+                self._set_status(
+                    "Прогноз побудовано: студент, ймовірно, складе іспит.",
+                    "success",
+                )
             else:
                 self._set_prediction_state(
                     "Прогноз ризиковий: студент, ймовірно, не складе іспит. Варто звернути увагу на відвідуваність, оцінки або активність.",
                     "warning",
                 )
-                self._set_status("Прогноз побудовано: є ризик, що студент не складе іспит.", "warning")
+                self._set_status(
+                    "Прогноз побудовано: є ризик, що студент не складе іспит.",
+                    "warning",
+                )
 
         except ValueError as error:
             self._set_prediction_state(str(error), "error")

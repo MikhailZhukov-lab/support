@@ -2,42 +2,41 @@
 
 ## 1. Схема структури БД
 
-У розробленому програмному засобі повноцінна реляційна база даних відсутня. Зберігання вхідних даних реалізовано у вигляді CSV-файлу, а результати роботи програми зберігаються у файлах моделі та текстового звіту.
-
-Тому замість схеми БД доцільно навести **схему файлової структури даних**.
+У проєкті `Student Insight Studio 2.0` повноцінна реляційна база даних відсутня. Дані зберігаються у файловій формі, тому замість схеми БД використовується схема файлової структури даних.
 
 ### 1.1 Основні файли даних
 
-- `data/students.csv` - вхідний набір даних для навчання моделі;
-- `models/logistic_model.pkl` - збережена навчена модель;
-- `project_report.txt` - згенерований текстовий звіт.
+- `data/students.csv` — вхідний набір даних.
+- `models/logistic_model.pkl` — навчена модель.
+- `project_report.txt` — текстовий звіт.
+- `project_report.json` — структурований JSON-звіт.
 
 ### 1.2 Схема файлової структури даних
 
 ```mermaid
 flowchart TD
-    A[data/students.csv] --> B[ml/model.py]
-    B --> C[models/logistic_model.pkl]
-    B --> D[Метрики моделі]
-    D --> E[utils/helpers.py]
-    E --> F[project_report.txt]
-    E --> G[Графіки та візуалізації]
+    CSV[/data/students.csv/]
+    TRAIN[train_and_evaluate()]
+    MODEL[(models/logistic_model.pkl)]
+    METRICS[[Метрики моделі]]
+    TXT[/project_report.txt/]
+    JSON[/project_report.json/]
+
+    CSV --> TRAIN
+    TRAIN --> MODEL
+    TRAIN --> METRICS
+    METRICS --> TXT
+    METRICS --> JSON
 ```
 
-### 1.3 Логічна структура CSV-файлу
-
-Файл `students.csv` виконує роль джерела даних для навчання моделі.
-
-#### Формат таблиці
+## 2. Логічна структура CSV-файлу
 
 | Поле | Тип даних | Призначення |
 |---|---|---|
-| `Attendance` | Числовий | Відвідуваність студента у відсотках |
-| `Grades` | Числовий | Поточні бали студента |
-| `Activity` | Числовий | Рівень активності студента |
-| `Passed` | Цілочисельний (`0` або `1`) | Результат: склав / не склав |
-
-#### Схема структури набору даних
+| `Attendance` | `float` | Відвідуваність студента у відсотках |
+| `Grades` | `float` | Поточні бали |
+| `Activity` | `float` | Активність на заняттях |
+| `Passed` | `int` | Результат: `1` або `0` |
 
 ```mermaid
 erDiagram
@@ -49,77 +48,57 @@ erDiagram
     }
 ```
 
-### 1.4 Пояснення до схеми
+## 3. Структура JSON-звіту
 
-- `Attendance`, `Grades`, `Activity` є вхідними ознаками моделі;
-- `Passed` є цільовою змінною, яку прогнозує система;
-- після навчання модель серіалізується у файл `logistic_model.pkl`;
-- результати оцінювання можуть бути подані у вигляді графіків або текстового звіту.
+Файл `project_report.json` містить:
 
-## 2. Схема зв’язків між файлами
+- відомості про застосунок;
+- версію;
+- дату й час генерації;
+- джерело вхідних даних;
+- точність;
+- звіт класифікації;
+- матрицю помилок;
+- важливість ознак.
 
-Нижче подано взаємозв’язок основних файлів програми.
+```mermaid
+erDiagram
+    JSON_REPORT {
+        string application
+        string version
+        string generated_at
+        string source_csv
+        float accuracy
+        float accuracy_percent
+        string classification_report
+    }
+
+    FEATURE_IMPORTANCE {
+        string feature
+        float weight
+    }
+
+    JSON_REPORT ||--o{ FEATURE_IMPORTANCE : contains
+```
+
+## 4. Схема зв'язків між файлами
 
 ```mermaid
 flowchart LR
-    A[main.py] --> B[ui/modern_app.py]
-    B --> C[ml/model.py]
-    B --> D[utils/helpers.py]
-    C --> E[data/students.csv]
-    C --> F[models/logistic_model.pkl]
-    D --> G[project_report.txt]
+    MAIN[main.py]
+    UI[ui/modern_app.py]
+    ML[ml/model.py]
+    HELP[utils/helpers.py]
+    DATA[/data/students.csv/]
+    MODEL[(models/logistic_model.pkl)]
+    TXT[/project_report.txt/]
+    JSON[/project_report.json/]
+
+    MAIN --> UI
+    UI --> ML
+    UI --> HELP
+    ML --> DATA
+    ML --> MODEL
+    HELP --> TXT
+    HELP --> JSON
 ```
-
-### Пояснення
-
-- `main.py` є точкою входу в програму;
-- `ui/modern_app.py` реалізує графічний інтерфейс користувача;
-- `ml/model.py` відповідає за навчання моделі та прогнозування;
-- `utils/helpers.py` відповідає за графіки та текстовий звіт;
-- `data/students.csv` є джерелом навчальних даних;
-- `models/logistic_model.pkl` містить навчений екземпляр моделі;
-- `project_report.txt` є результатом формування звіту.
-
-## 3. Схема зв’язків між класами та функціями
-
-У програмі використовується один основний клас інтерфейсу та набір функціональних модулів.
-
-```mermaid
-classDiagram
-    class App {
-        +load_data()
-        +train()
-        +show_graphs()
-        +save_report()
-        +predict()
-    }
-
-    class model_py {
-        +train_and_evaluate(csv_path)
-        +predict_student(attendance, grades, activity)
-    }
-
-    class helpers_py {
-        +plot_results(cm, feature_importances, feature_names)
-        +generate_text_report(accuracy, report, filepath)
-    }
-
-    App --> model_py : викликає
-    App --> helpers_py : викликає
-```
-
-### Пояснення
-
-- клас `App` є центральним елементом керування інтерфейсом;
-- метод `train()` викликає `train_and_evaluate()` для навчання моделі;
-- метод `predict()` викликає `predict_student()` для побудови прогнозу;
-- метод `show_graphs()` викликає `plot_results()` для побудови графіків;
-- метод `save_report()` викликає `generate_text_report()` для створення текстового звіту.
-
-## 4. Короткий текст для вставки у звіт
-
-Можна використати такий готовий опис:
-
-> У програмному засобі повноцінна база даних відсутня. Зберігання вхідної інформації реалізовано через CSV-файл `students.csv`, який містить записи про студентів та їх навчальні показники. Результатом роботи системи є файл навченої моделі `logistic_model.pkl` і текстовий звіт `project_report.txt`.  
-> Структура програмного забезпечення побудована за модульним принципом. Файл `main.py` виконує запуск програми, модуль `ui/modern_app.py` реалізує графічний інтерфейс, `ml/model.py` відповідає за навчання моделі та прогнозування, а `utils/helpers.py` забезпечує побудову графіків і генерацію текстового звіту.  
-> Центральним елементом взаємодії є клас `App`, який викликає функції навчання, прогнозування, візуалізації та звітності.

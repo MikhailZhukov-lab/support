@@ -2,12 +2,12 @@
 
 ## Загальна структура
 
-Програмний засіб складається з таких основних модулів:
+Програмний засіб версії `2.0` складається з таких основних модулів:
 
-- `main.py` - точка входу в застосунок.
-- `ui/modern_app.py` - графічний інтерфейс користувача на базі `tkinter`.
-- `ml/model.py` - навчання моделі та побудова прогнозу.
-- `utils/helpers.py` - побудова графіків і формування текстового звіту.
+- `main.py` — точка входу.
+- `ui/modern_app.py` — графічний інтерфейс користувача.
+- `ml/model.py` — навчання моделі та прогнозування.
+- `utils/helpers.py` — побудова графіків, формування TXT- і JSON-звітів.
 
 ## Модуль `main.py`
 
@@ -26,29 +26,30 @@ if __name__ == "__main__":
 
 ## Модуль `ui.modern_app`
 
+### Константа `APP_VERSION`
+
+```python
+APP_VERSION = "2.0"
+```
+
+Визначає поточну версію застосунку, яка відображається в інтерфейсі та використовується у звітах.
+
 ### Клас `App`
 
 Клас відповідає за:
 
 - побудову головного вікна;
-- відображення поточного набору даних;
-- навчання моделі через UI;
-- введення параметрів студента;
-- показ статусу, результату прогнозу та коротких метрик.
+- вибір CSV-файлу;
+- запуск навчання моделі;
+- прогноз для окремого студента;
+- показ графіків;
+- експорт звітів у `TXT` та `JSON`.
 
 ### Основні методи
 
-#### `App.__init__(root)`
-
-Ініціалізує застосунок, встановлює стилі та збирає макет інтерфейсу.
-
-Параметри:
-
-- `root` - кореневе вікно `tkinter.Tk`.
-
 #### `App.load_data()`
 
-Відкриває діалог вибору CSV-файлу та оновлює активний шлях до даних.
+Відкриває діалог вибору CSV-файлу та оновлює шлях до вхідних даних.
 
 #### `App.train()`
 
@@ -61,14 +62,25 @@ if __name__ == "__main__":
 Побічні ефекти:
 
 - зберігає модель у `models/logistic_model.pkl`;
-- оновлює статус, точність і текст у правій частині інтерфейсу.
+- оновлює метрики, статус та короткий опис результату навчання в UI.
+
+#### `App.predict()`
+
+Зчитує значення `Attendance`, `Grades`, `Activity`, виконує валідацію діапазонів і викликає:
+
+- `ml.model.predict_student(attendance, grades, activity)`
+
+Результат:
+
+- оновлює панель прогнозу;
+- змінює статус застосунку.
 
 #### `App.show_graphs()`
 
-Відображає візуалізації:
+Показує:
 
 - матрицю помилок;
-- важливість ознак.
+- графік важливості ознак.
 
 Використовує:
 
@@ -76,28 +88,19 @@ if __name__ == "__main__":
 
 #### `App.save_report()`
 
-Генерує текстовий звіт у файл `project_report.txt`.
+Формує текстовий звіт у файлі `project_report.txt`.
 
 Використовує:
 
 - `utils.helpers.generate_text_report()`
 
-#### `App.predict()`
+#### `App.save_json_report()`
 
-Зчитує значення з полів:
+Формує структурований JSON-звіт у файлі `project_report.json`.
 
-- `Attendance`
-- `Grades`
-- `Activity`
+Використовує:
 
-Після валідації значень викликає:
-
-- `ml.model.predict_student(attendance, grades, activity)`
-
-Результат:
-
-- показує текстовий висновок у блоці "Результат";
-- змінює статусний індикатор.
+- `utils.helpers.generate_json_report()`
 
 #### `run_app()`
 
@@ -111,32 +114,25 @@ if __name__ == "__main__":
 MODEL_PATH = "models/logistic_model.pkl"
 ```
 
-Визначає шлях до файлу збереженої моделі.
-
 ### `train_and_evaluate(csv_path)`
 
-Навчає модель логістичної регресії та повертає метрики.
+Навчає модель логістичної регресії та повертає результати оцінювання.
 
 Параметри:
 
-- `csv_path: str` - шлях до CSV-файлу з колонками `Attendance`, `Grades`, `Activity`, `Passed`.
+- `csv_path: str` — шлях до CSV-файлу з колонками `Attendance`, `Grades`, `Activity`, `Passed`.
 
 Повертає:
 
-- `acc: float` - точність моделі;
-- `report: str` - текстовий класифікаційний звіт;
-- `cm` - матриця помилок;
-- `feature_importances` - масив абсолютних значень коефіцієнтів моделі;
-- `feature_names` - список назв ознак.
-
-Особливості:
-
-- виконує поділ вибірки через `train_test_split(..., test_size=0.3, random_state=42)`;
-- зберігає натреновану модель у `MODEL_PATH`.
+- `acc: float` — точність моделі;
+- `report: str` — звіт класифікації;
+- `cm` — матриця помилок;
+- `feature_importances` — абсолютні значення коефіцієнтів моделі;
+- `feature_names` — назви ознак.
 
 ### `predict_student(attendance, grades, activity)`
 
-Виконує прогноз для одного студента на основі трьох числових показників.
+Виконує прогноз для одного студента.
 
 Параметри:
 
@@ -146,41 +142,71 @@ MODEL_PATH = "models/logistic_model.pkl"
 
 Повертає:
 
-- `int`: `1`, якщо студент прогнозовано складе іспит;
-- `0`, якщо студент прогнозовано не складе іспит.
+- `1`, якщо студент, ймовірно, складе іспит;
+- `0`, якщо студент, ймовірно, не складе іспит.
 
 Можливі винятки:
 
-- `FileNotFoundError` - якщо модель ще не була навчена або файл моделі відсутній.
+- `FileNotFoundError` — якщо модель ще не збережена.
 
 ## Модуль `utils.helpers`
 
 ### `plot_results(cm, feature_importances, feature_names)`
 
-Створює два графіки:
+Будує два графіки:
 
-- теплову карту матриці помилок;
+- матрицю помилок;
 - діаграму важливості ознак.
 
+### `build_report_payload(accuracy, report, confusion_matrix=None, feature_importances=None, feature_names=None, source_csv=None, app_version="2.0")`
+
+Формує Python-структуру для серіалізації звіту.
+
+Повертає словник із полями:
+
+- `application`
+- `version`
+- `generated_at`
+- `source_csv`
+- `accuracy`
+- `accuracy_percent`
+- `classification_report`
+- `confusion_matrix`
+- `feature_importances`
+
+### `generate_text_report(accuracy, report, filepath="project_report.txt", app_version="2.0")`
+
+Створює або перезаписує текстовий звіт.
+
 Параметри:
 
-- `cm` - матриця помилок;
-- `feature_importances` - значення важливості ознак;
-- `feature_names` - назви ознак.
+- `accuracy: float`
+- `report: str`
+- `filepath: str`
+- `app_version: str`
 
-### `generate_text_report(accuracy, report, filepath="project_report.txt")`
+Повертає:
 
-Формує текстовий файл звіту.
+- шлях до збереженого TXT-файлу.
+
+### `generate_json_report(accuracy, report, confusion_matrix=None, feature_importances=None, feature_names=None, source_csv=None, filepath="project_report.json", app_version="2.0")`
+
+Створює JSON-звіт з детальними метриками.
 
 Параметри:
 
-- `accuracy: float` - точність моделі;
-- `report: str` - текст класифікаційного звіту;
-- `filepath: str` - шлях до вихідного текстового файлу.
+- `accuracy: float`
+- `report: str`
+- `confusion_matrix`
+- `feature_importances`
+- `feature_names`
+- `source_csv: str | None`
+- `filepath: str`
+- `app_version: str`
 
-Побічний ефект:
+Повертає:
 
-- створює або перезаписує текстовий звіт у вказаному файлі.
+- шлях до збереженого JSON-файлу.
 
 ## Потік викликів
 
@@ -195,19 +221,6 @@ main.py
           -> utils.helpers.plot_results()
       -> App.save_report()
           -> utils.helpers.generate_text_report()
-```
-
-## Формат вхідних даних
-
-Очікуваний CSV повинен містити такі колонки:
-
-- `Attendance` - відвідуваність у відсотках;
-- `Grades` - поточні бали;
-- `Activity` - активність;
-- `Passed` - цільовий клас: `1` або `0`.
-
-Приклад заголовка:
-
-```csv
-Attendance,Grades,Activity,Passed
+      -> App.save_json_report()
+          -> utils.helpers.generate_json_report()
 ```
